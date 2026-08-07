@@ -1,0 +1,22 @@
+{
+  "name": "react-agent-js",
+  "version": "1.0.0",
+  "description": "A pure, lightweight Reason-Action-Observation (ReAct) loop agentic AI core in JavaScript.",
+  "main": "Agent.mjs",
+  "type": "module",
+  "scripts": {
+    "test": "node index.mjs"
+  },
+  "keywords": [
+    "ai",
+    "agentic",
+    "react",
+    "rao",
+    "reasoning",
+    "action",
+    "observation",
+    "llm"
+  ],
+  "author": "Mazees",
+  "license": "MIT"
+}

@@ -1,0 +1,140 @@
+# react-agent-js
+
+A **PURE**, lightweight Reason-Action-Observation (ReAct) agentic AI core in JavaScript.
+
+This library abstracts the complex "Agentic Loop" (Thought -> Action -> Observation) into a simple, framework-agnostic class. It is decoupled from any specific UI or LLM provider, allowing you to easily embed an autonomous AI agent into your Express backend, Telegram/Discord bots, or CLI applications.
+
+---
+
+## 🧠 Core Concept (The ReAct Loop)
+
+Agentic AI differs from standard ChatGPT. While standard AI simply does "Ask -> Answer", Agentic AI features a *Metacognitive Thinking Loop*.
+
+1. **User Asks**: "What is the weather in Jakarta?"
+2. **Thought (AI thinks)**: "I don't have real-time data, I should use the weather tool."
+3. **Action (AI Acts)**: Executes `get-weather(Jakarta)`.
+4. **Observation (System Observes)**: The Node.js tool returns: `Hot 32 degrees`.
+5. **Thought (AI thinks again)**: "Oh, now I have the info, I just need to answer the user."
+6. **Answer (Complete)**: "The weather is hot, 32 degrees."
+
+---
+
+## 📦 Installation
+
+Install via npm:
+```bash
+npm install react-agent-js
+```
+
+---
+
+## 🚀 Full Tutorial: How to Build Your Own Agent
+
+Using `react-agent-js` requires exactly three things:
+1. **Tools**: JavaScript functions your agent can execute.
+2. **LLM Provider**: A function that connects the agent to a real AI (like Groq, OpenAI, or Gemini) and returns the response.
+3. **The Agent**: The `ReActAgent` class that glues everything together.
+
+Here is a complete, working example:
+
+### Step 1: Define Your Tools
+Tools are simply an object mapping tool names to `async` functions. The agent will read the keys (tool names) and decide when to use them.
+
+```javascript
+import { ReActAgent } from 'react-agent-js';
+
+// 1. Define the tools your agent can use
+const myTools = {
+  "get-weather": async (location) => {
+    // In a real app, you would fetch from an API like OpenWeather
+    if (location.toLowerCase().includes('tokyo')) {
+      return "The weather in Tokyo is snowy (2°C).";
+    }
+    return `Weather data for ${location} is unavailable.`;
+  },
+  
+  "calculate-math": async (equation) => {
+    // Agent can do math!
+    return `Result: ${eval(equation)}`;
+  }
+};
+```
+
+### Step 2: Create the LLM Provider
+The agent doesn't care which AI model you use. You just need to provide an `async` function that takes an array of `messages` and returns a **JSON string** from your chosen AI.
+
+*Note: You must instruct your API to return JSON. In this example, we use the OpenAI-compatible endpoint.*
+
+```javascript
+// 2. Create the LLM Provider (Example using Groq / OpenAI)
+async function myLlmProvider(messages) {
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 
+      'Authorization': 'Bearer YOUR_API_KEY_HERE', 
+      'Content-Type': 'application/json' 
+    },
+    body: JSON.stringify({
+      model: 'llama3-70b-8192', // Or gpt-4o, etc.
+      messages: messages,
+      // CRITICAL: Ensure the LLM responds strictly in JSON!
+      response_format: { type: "json_object" } 
+    })
+  });
+  
+  const data = await response.json();
+  return data.choices[0].message.content; // Return the raw JSON string
+}
+```
+
+### Step 3: Run the Agent
+Initialize the agent with your provider, tools, and a base system prompt. Then, call `agent.run()`.
+
+```javascript
+async function main() {
+  const systemPrompt = "You are a helpful, autonomous AI assistant. Be concise.";
+  
+  // Initialize the Agent
+  const agent = new ReActAgent(myLlmProvider, myTools, systemPrompt);
+
+  const userInput = "What is the weather in Tokyo? Also, what is 15 * 4?";
+  console.log(`User: ${userInput}\n`);
+
+  // Run the loop! 
+  // You can optionally pass a callback to track its thought process in real-time.
+  const finalResponse = await agent.run(userInput, (stepData) => {
+    if (stepData.status === 'thinking') {
+      console.log(`[Step ${stepData.step}] 🤔 Thinking...`);
+    } else if (stepData.status === 'executing_tool') {
+      console.log(`🛠️  Action: Using tool '${stepData.tool}' with query '${stepData.query}'`);
+    } else if (stepData.status === 'observation') {
+      console.log(`👀 Observation: ${stepData.result}`);
+    }
+  });
+
+  console.log(`\n🤖 Final Answer: ${finalResponse}`);
+}
+
+main();
+```
+
+### Expected Output
+When you run the code above, the agent will loop dynamically:
+```text
+User: What is the weather in Tokyo? Also, what is 15 * 4?
+
+[Step 1] 🤔 Thinking...
+🛠️  Action: Using tool 'get-weather' with query 'Tokyo'
+👀 Observation: The weather in Tokyo is snowy (2°C).
+[Step 2] 🤔 Thinking...
+🛠️  Action: Using tool 'calculate-math' with query '15 * 4'
+👀 Observation: Result: 60
+[Step 3] 🤔 Thinking...
+
+🤖 Final Answer: The weather in Tokyo is currently snowy at 2°C, and the result of 15 * 4 is 60!
+```
+
+---
+
+## ⚠️ Important Rules for LLM Providers
+For this library to work, your chosen LLM **must** be capable of generating consistent JSON. When the `ReActAgent` calls your `llmProvider`, it injects a strict JSON schema into the system prompt. If the LLM fails to return JSON, the agent will catch the error and automatically ask the LLM to fix its formatting in the next loop iteration.

@@ -1,0 +1,175 @@
+/**
+ * Core Agentic (ReAct) Loop
+ * 
+ * This module is a pure extraction of the MARK agentic core, decoupled from
+ * Electron, React, and UI dependencies. This code is perfect for teaching
+ * purposes or for integrating into other applications/frameworks (like Telegram bots, CLI, web servers).
+ * 
+ * Main Concept: ReAct (Reasoning and Acting)
+ * The agent will continuously loop (think -> use tool -> observe result)
+ * until it determines it has a final answer to return to the user.
+ */
+
+export class ReActAgent {
+  /**
+   * @param {Function} llmProvider - An async function that takes an array of messages and returns a JSON string from the LLM.
+   * @param {Object} tools - A collection of tool functions the agent can call.
+   *                         Format: { "tool-name": async (query) => { ... } }
+   * @param {String} systemPrompt - The base system prompt that defines the persona and output format.
+   */
+  constructor(llmProvider, tools, systemPrompt) {
+    this.llmProvider = llmProvider;
+    this.tools = tools;
+    this.systemPrompt = systemPrompt;
+    this.chatHistory = [];
+  }
+
+  /**
+   * Helper to convert the tools object into a text description for the LLM.
+   */
+  _getToolsDescription() {
+    return Object.keys(this.tools)
+      .map((toolName) => `- ${toolName}`)
+      .join('\n');
+  }
+
+  /**
+   * Appends a message to the chat history.
+   */
+  addMessage(role, content) {
+    this.chatHistory.push({ role, content });
+  }
+
+  /**
+   * Main function to execute the ReAct loop
+   * @param {String} userPrompt - The user's input
+   * @param {Function} onStep - Optional callback to observe the thinking process/hologram in the UI
+   * @returns {String} The agent's final answer
+   */
+  async run(userPrompt, onStep = () => {}) {
+    // 1. Add user input to history
+    this.addMessage('user', userPrompt);
+
+    // 2. Prepare the dynamic system prompt (including the tools list)
+    const dynamicSystemPrompt = `
+${this.systemPrompt}
+
+# AVAILABLE TOOLS:
+${this._getToolsDescription()}
+
+# THINKING PATTERN (STRICT JSON FORMAT):
+You are in a continuous loop. Every time you respond, you MUST output valid JSON using this exact schema:
+{
+  "thought": "Detailed explanation of what you are thinking and planning",
+  "action": {
+    "tool": "tool-name-to-use",
+    "query": "parameter-or-input-for-the-tool"
+  },
+  "answer": "Final answer for the user (set to null if you still need to use a tool)"
+}
+
+RULES:
+1. If you need data or need to perform an action -> populate "action" with the tool, and leave "answer" as null.
+2. If you have obtained the data/completed the task -> leave "action" as null, and populate "answer" with the response to the user.
+3. NEVER POPULATE BOTH AT THE SAME TIME!
+`;
+
+    // 3. Clone message history to send to LLM (injecting system prompt at the top)
+    const loopMessages = [
+      { role: 'system', content: dynamicSystemPrompt },
+      ...this.chatHistory
+    ];
+
+    let isDone = false;
+    let finalAnswer = "Sorry, an error occurred.";
+    let stepCount = 0;
+    const MAX_STEPS = 10; // Prevents infinite loops if the LLM hallucinates
+
+    // ==========================================
+    // THE CORE AGENTIC LOOP (ReAct)
+    // ==========================================
+    while (!isDone && stepCount < MAX_STEPS) {
+      stepCount++;
+      onStep({ status: 'thinking', step: stepCount });
+
+      try {
+        // A. CALL THE LLM (THINK)
+        const rawResponse = await this.llmProvider(loopMessages);
+        
+        // Attempt to parse JSON from the LLM output
+        let decision;
+        try {
+          decision = JSON.parse(rawResponse);
+        } catch (e) {
+          // If JSON parsing fails, prompt the LLM to fix its formatting in the next iteration
+          loopMessages.push({ role: 'assistant', content: rawResponse });
+          loopMessages.push({ role: 'user', content: `[ERROR] Your output is not valid JSON. Remember, you MUST respond with the strict JSON structure { thought, action, answer }.` });
+          continue; 
+        }
+
+        onStep({ status: 'decision', decision });
+
+        // B. EVALUATE LLM DECISION
+        
+        // Condition 1: LLM decides to ANSWER (Task complete)
+        if (decision.answer && !decision.action) {
+          isDone = true;
+          finalAnswer = decision.answer;
+          
+          // Save this answer to the actual history so it's remembered in the next conversation
+          this.addMessage('assistant', finalAnswer);
+          break; // EXIT LOOP
+        }
+
+        // Condition 2: LLM decides to USE A TOOL (Action)
+        if (decision.action && decision.action.tool) {
+          const { tool, query } = decision.action;
+          onStep({ status: 'executing_tool', tool, query });
+
+          let resultString = '';
+
+          // Check if the requested tool exists in the tools list
+          if (this.tools[tool]) {
+            try {
+              // C. EXECUTE TOOL (ACT)
+              const toolResult = await this.tools[tool](query);
+              resultString = typeof toolResult === 'string' ? toolResult : JSON.stringify(toolResult);
+            } catch (err) {
+              resultString = `[ERROR] Tool execution failed: ${err.message}`;
+            }
+          } else {
+            resultString = `[ERROR] Tool "${tool}" not found. Use a tool from the available list.`;
+          }
+
+          // D. FEED OBSERVATION BACK TO LLM (OBSERVATION)
+          // The LLM must remember what it did and what the result was
+          loopMessages.push(
+            { role: 'assistant', content: JSON.stringify({ thought: decision.thought, action: decision.action }) },
+            { role: 'user', content: `[OBSERVATION] Result from tool "${tool}":\n${resultString}` }
+          );
+
+          onStep({ status: 'observation', result: resultString });
+          
+          // Loop continues... The LLM will read this OBSERVATION in the next iteration.
+          continue; 
+        }
+
+        // Condition 3: LLM did not output an action or an answer (Hallucination/Empty)
+        loopMessages.push({ role: 'assistant', content: rawResponse });
+        loopMessages.push({ role: 'user', content: `[SYSTEM] You did not provide an 'action' or an 'answer'. Please decide on the next step.` });
+
+      } catch (error) {
+        console.error("Agent Loop Error:", error);
+        isDone = true;
+        finalAnswer = `[FATAL ERROR] Agent stopped due to: ${error.message}`;
+      }
+    }
+
+    if (stepCount >= MAX_STEPS) {
+      finalAnswer = "[ERROR] Agent reached the maximum loop limit (infinite loop protection).";
+    }
+
+    onStep({ status: 'done', finalAnswer });
+    return finalAnswer;
+  }
+}
