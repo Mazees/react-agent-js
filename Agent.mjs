@@ -99,6 +99,7 @@ RULES:
 3. "answer" is for what the user will see in the UI.
 4. You CAN populate both "action" and "answer" at the same time! If you do, the user will see your intermediate answer while the tool runs.
 5. If you have fully completed the task, leave "action" as null and provide your final "answer".
+6. CRITICAL: Your response MUST start exactly with `{` and end exactly with `}`. Do NOT include markdown code blocks, conversational padding, or any text outside the JSON object!
 `;
 
     // 3. Clone message history to send to LLM (injecting system prompt at the top)
@@ -122,19 +123,23 @@ RULES:
         // A. CALL THE LLM (THINK)
         let rawResponse = await this.llmProvider(loopMessages);
         
-        // Clean markdown formatting if the LLM wraps JSON in ```json ... ```
-        if (rawResponse.startsWith('```')) {
-          rawResponse = rawResponse.replace(/^```(?:json)?\n?/i, '').replace(/\n?```$/i, '').trim();
+        // Extract JSON string from the response using boundaries (resilience against conversational padding)
+        let jsonString = rawResponse;
+        const firstBrace = jsonString.indexOf('{');
+        const lastBrace = jsonString.lastIndexOf('}');
+        
+        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace >= firstBrace) {
+          jsonString = jsonString.substring(firstBrace, lastBrace + 1);
         }
 
         // Attempt to parse JSON from the LLM output
         let decision;
         try {
-          decision = JSON.parse(rawResponse);
+          decision = JSON.parse(jsonString);
         } catch (e) {
           // If JSON parsing fails, prompt the LLM to fix its formatting in the next iteration
           loopMessages.push({ role: 'assistant', content: rawResponse });
-          loopMessages.push({ role: 'user', content: `[ERROR] Your output is not valid JSON. Remember, you MUST respond with the strict JSON structure { thought, action, answer }.` });
+          loopMessages.push({ role: 'user', content: `[ERROR] Your output is not valid JSON. Remember, you MUST start exactly with { and end exactly with }, responding with the strict JSON structure { thought, action, answer }. Do not add any other text.` });
           continue; 
         }
 
