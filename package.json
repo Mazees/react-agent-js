@@ -1,6 +1,6 @@
 {
   "name": "react-agent-js",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A pure, lightweight Reason-Action-Observation (ReAct) loop agentic AI core in JavaScript.",
   "main": "Agent.mjs",
   "type": "module",
