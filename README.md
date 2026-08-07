@@ -41,23 +41,31 @@ Here is a complete, working example:
 Tools are simply an object mapping tool names to `async` functions. The agent will read the keys (tool names) and decide when to use them.
 
 ```javascript
-import { ReActAgent } from 'react-agent-js';
+import { ReActAgent, createTool } from 'react-agent-js';
 
 // 1. Define the tools your agent can use
-const myTools = {
-  "get-weather": async (location) => {
-    // In a real app, you would fetch from an API like OpenWeather
-    if (location.toLowerCase().includes('tokyo')) {
-      return "The weather in Tokyo is snowy (2°C).";
+const myTools = [
+  createTool(
+    "get-weather",
+    "Get the current weather for a specific location. Query should be the location name (e.g., 'Tokyo').",
+    async (location) => {
+      // In a real app, you would fetch from an API like OpenWeather
+      if (location.toLowerCase().includes('tokyo')) {
+        return "The weather in Tokyo is snowy (2°C).";
+      }
+      return `Weather data for ${location} is unavailable.`;
     }
-    return `Weather data for ${location} is unavailable.`;
-  },
+  ),
   
-  "calculate-math": async (equation) => {
-    // Agent can do math!
-    return `Result: ${eval(equation)}`;
-  }
-};
+  createTool(
+    "calculate-math",
+    "Calculate a math equation. Query should be the mathematical equation.",
+    async (equation) => {
+      // Agent can do math!
+      return `Result: ${eval(equation)}`;
+    }
+  )
+];
 ```
 
 ### Step 2: Create the LLM Provider

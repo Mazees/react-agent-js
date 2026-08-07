@@ -5,37 +5,42 @@
  * by injecting an LLM provider and a collection of functions (tools).
  */
 
-import { ReActAgent } from './Agent.mjs';
+import { ReActAgent, createTool } from './Agent.mjs';
 
 // ==========================================
 // 1. Define Tools (Agent Capabilities)
 // ==========================================
 // A collection of independent functions that can do anything (fetch API, read DB, etc.)
-const myTools = {
-  "get-weather": async (location) => {
-    // Simulate fetching weather (In reality, use fetch to OpenWeather API, etc.)
-    console.log(`[Tool Executed] Checking weather for: ${location}...`);
-    
-    if (location.toLowerCase().includes('jakarta')) {
-      return "The weather in Jakarta today is hot and sunny (32°C).";
-    } else if (location.toLowerCase().includes('bandung')) {
-      return "The weather in Bandung is cloudy and cool (22°C).";
-    } else {
-      return `Sorry, weather data for ${location} was not found.`;
+const myTools = [
+  createTool(
+    "get-weather",
+    "Get the current weather for a specific location. Query should be the location name (e.g., 'Jakarta').",
+    async (location) => {
+      console.log(`[Tool Executed] Checking weather for: ${location}...`);
+      if (location.toLowerCase().includes('jakarta')) {
+        return "The weather in Jakarta today is hot and sunny (32°C).";
+      } else if (location.toLowerCase().includes('bandung')) {
+        return "The weather in Bandung is cloudy and cool (22°C).";
+      } else {
+        return `Sorry, weather data for ${location} was not found.`;
+      }
     }
-  },
-  
-  "calculator": async (query) => {
-    console.log(`[Tool Executed] Calculating math: ${query}...`);
-    try {
-      // Be careful with eval in production, this is just an example!
-      const result = eval(query);
-      return `The calculated result is: ${result}`;
-    } catch (e) {
-      return `Calculation failed. Make sure the format is correct (e.g., 2 + 2 * 10)`;
+  ),
+
+  createTool(
+    "calculator",
+    "Calculate a math equation. Query should be the mathematical equation (e.g., '15 * 4').",
+    async (query) => {
+      console.log(`[Tool Executed] Calculating math: ${query}...`);
+      try {
+        const result = eval(query);
+        return `The calculated result is: ${result}`;
+      } catch (e) {
+        return `Calculation failed. Make sure the format is correct (e.g., 2 + 2 * 10)`;
+      }
     }
-  }
-};
+  )
+];
 
 // ==========================================
 // 2. Define LLM Provider (Dummy / Real API)

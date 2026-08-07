@@ -10,16 +10,25 @@
  * until it determines it has a final answer to return to the user.
  */
 
+/**
+ * Helper function to easily create a tool.
+ */
+export function createTool(name, description, execute) {
+  return { name, description, execute };
+}
+
 export class ReActAgent {
   /**
    * @param {Function} llmProvider - An async function that takes an array of messages and returns a JSON string from the LLM.
-   * @param {Object} tools - A collection of tool functions the agent can call.
-   *                         Format: { "tool-name": async (query) => { ... } }
+   * @param {Array} tools - An array of tools created using createTool().
    * @param {String} systemPrompt - The base system prompt that defines the persona and output format.
    */
   constructor(llmProvider, tools, systemPrompt) {
     this.llmProvider = llmProvider;
-    this.tools = tools;
+    this.tools = {};
+    for (const t of tools) {
+      this.tools[t.name] = t;
+    }
     this.systemPrompt = systemPrompt;
     this.chatHistory = [];
   }
@@ -28,8 +37,8 @@ export class ReActAgent {
    * Helper to convert the tools object into a text description for the LLM.
    */
   _getToolsDescription() {
-    return Object.keys(this.tools)
-      .map((toolName) => `- ${toolName}`)
+    return Object.entries(this.tools)
+      .map(([toolName, toolDef]) => `- ${toolName}: ${toolDef.description}`)
       .join('\n');
   }
 
@@ -132,7 +141,7 @@ RULES:
           if (this.tools[tool]) {
             try {
               // C. EXECUTE TOOL (ACT)
-              const toolResult = await this.tools[tool](query);
+              const toolResult = await this.tools[tool].execute(query);
               resultString = typeof toolResult === 'string' ? toolResult : JSON.stringify(toolResult);
             } catch (err) {
               resultString = `[ERROR] Tool execution failed: ${err.message}`;
