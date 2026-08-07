@@ -22,14 +22,30 @@ export class ReActAgent {
    * @param {Function} llmProvider - An async function that takes an array of messages and returns a JSON string from the LLM.
    * @param {Array} tools - An array of tools created using createTool().
    * @param {String} systemPrompt - The base system prompt that defines the persona and output format.
+   * @param {Array} initialHistory - Optional array of previous messages (e.g., from a database) to resume a conversation.
    */
-  constructor(llmProvider, tools, systemPrompt) {
+  constructor(llmProvider, tools, systemPrompt, initialHistory = []) {
     this.llmProvider = llmProvider;
     this.tools = {};
     for (const t of tools) {
       this.tools[t.name] = t;
     }
     this.systemPrompt = systemPrompt;
+    this.chatHistory = initialHistory;
+  }
+
+  /**
+   * Retrieves the current chat history, which can be saved to a database.
+   * @returns {Array} Array of message objects
+   */
+  getHistory() {
+    return this.chatHistory;
+  }
+
+  /**
+   * Clears the current chat history.
+   */
+  clearHistory() {
     this.chatHistory = [];
   }
 
@@ -103,8 +119,13 @@ RULES:
 
       try {
         // A. CALL THE LLM (THINK)
-        const rawResponse = await this.llmProvider(loopMessages);
+        let rawResponse = await this.llmProvider(loopMessages);
         
+        // Clean markdown formatting if the LLM wraps JSON in ```json ... ```
+        if (rawResponse.startsWith('```')) {
+          rawResponse = rawResponse.replace(/^```(?:json)?\n?/i, '').replace(/\n?```$/i, '').trim();
+        }
+
         // Attempt to parse JSON from the LLM output
         let decision;
         try {

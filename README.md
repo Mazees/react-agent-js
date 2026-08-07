@@ -103,6 +103,8 @@ async function main() {
   const systemPrompt = "You are a helpful, autonomous AI assistant. Be concise.";
   
   // Initialize the Agent
+  // You can optionally pass an array of previous messages as the 4th argument to resume a chat.
+  // const previousChat = [{ role: "user", content: "Hi" }, { role: "assistant", content: "Hello!" }];
   const agent = new ReActAgent(myLlmProvider, myTools, systemPrompt);
 
   const userInput = "What is the weather in Tokyo? Also, what is 15 * 4?";
@@ -121,6 +123,9 @@ async function main() {
   });
 
   console.log(`\n🤖 Final Answer: ${finalResponse}`);
+  
+  // Retrieve history to save to your database:
+  // const historyToSave = agent.getHistory();
 }
 
 main();
