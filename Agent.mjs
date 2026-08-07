@@ -108,12 +108,11 @@ RULES:
     let isDone = false;
     let finalAnswer = "Sorry, an error occurred.";
     let stepCount = 0;
-    const MAX_STEPS = 10; // Prevents infinite loops if the LLM hallucinates
 
     // ==========================================
     // THE CORE AGENTIC LOOP (ReAct)
     // ==========================================
-    while (!isDone && stepCount < MAX_STEPS) {
+    while (!isDone) {
       stepCount++;
       onStep({ status: 'thinking', step: stepCount });
 
@@ -193,10 +192,6 @@ RULES:
         isDone = true;
         finalAnswer = `[FATAL ERROR] Agent stopped due to: ${error.message}`;
       }
-    }
-
-    if (stepCount >= MAX_STEPS) {
-      finalAnswer = "[ERROR] Agent reached the maximum loop limit (infinite loop protection).";
     }
 
     onStep({ status: 'done', finalAnswer });
