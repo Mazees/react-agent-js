@@ -99,6 +99,8 @@ async function main() {
       console.log(`\n[Step ${stepData.step}] 🤖 Thinking...`);
     } else if (stepData.status === 'decision') {
       console.log(`   💡 Thought: ${stepData.decision.thought}`);
+    } else if (stepData.status === 'intermediate_answer') {
+      console.log(`   💬 Intermediate Answer: ${stepData.answer}`);
     } else if (stepData.status === 'executing_tool') {
       console.log(`   🛠️ Using Tool: ${stepData.tool} (Input: "${stepData.query}")`);
     } else if (stepData.status === 'observation') {

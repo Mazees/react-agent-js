@@ -94,9 +94,11 @@ You are in a continuous loop. Every time you respond, you MUST output valid JSON
 }
 
 RULES:
-1. If you need data or need to perform an action -> populate "action" with the tool, and leave "answer" as null.
-2. If you have obtained the data/completed the task -> leave "action" as null, and populate "answer" with the response to the user.
-3. NEVER POPULATE BOTH AT THE SAME TIME!
+1. "thought" is for your internal reasoning.
+2. "action" is for calling a tool (set to null if done).
+3. "answer" is for what the user will see in the UI.
+4. You CAN populate both "action" and "answer" at the same time! If you do, the user will see your intermediate answer while the tool runs.
+5. If you have fully completed the task, leave "action" as null and provide your final "answer".
 `;
 
     // 3. Clone message history to send to LLM (injecting system prompt at the top)
@@ -150,6 +152,13 @@ RULES:
           break; // EXIT LOOP
         }
 
+        // Condition 1.5: LLM gives an INTERMEDIATE ANSWER while still taking an ACTION
+        if (decision.answer && decision.action) {
+          onStep({ status: 'intermediate_answer', answer: decision.answer });
+          // Note: We don't save intermediate answers to full chat history to avoid clutter,
+          // but we will pass it to the observation loop below.
+        }
+
         // Condition 2: LLM decides to USE A TOOL (Action)
         if (decision.action && decision.action.tool) {
           const { tool, query } = decision.action;
@@ -172,8 +181,11 @@ RULES:
 
           // D. FEED OBSERVATION BACK TO LLM (OBSERVATION)
           // The LLM must remember what it did and what the result was
+          const assistantMemory = { thought: decision.thought, action: decision.action };
+          if (decision.answer) assistantMemory.answer = decision.answer;
+          
           loopMessages.push(
-            { role: 'assistant', content: JSON.stringify({ thought: decision.thought, action: decision.action }) },
+            { role: 'assistant', content: JSON.stringify(assistantMemory) },
             { role: 'user', content: `[OBSERVATION] Result from tool "${tool}":\n${resultString}` }
           );
 

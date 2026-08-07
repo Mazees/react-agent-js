@@ -149,5 +149,37 @@ User: What is the weather in Tokyo? Also, what is 15 * 4?
 
 ---
 
+## 📡 The `onStep` Callback & `StepData`
+
+When you call `agent.run(userInput, onStep)`, you can optionally provide an `onStep` callback to listen to the agent's internal lifecycle in real-time. This is extremely useful for building rich UIs (like showing "AI is thinking..." or rendering a dropdown of executed tools).
+
+The callback receives a `stepData` object. Depending on its `status`, different properties will be available:
+
+| `status` | Available Properties | Description |
+| :--- | :--- | :--- |
+| **`thinking`** | `step` (number) | Emitted at the very beginning of a new loop iteration. Useful for showing a loading spinner. |
+| **`decision`** | `decision` (object) | Emitted after the LLM successfully outputs its JSON. Contains the raw `{ thought, action, answer }` object. |
+| **`intermediate_answer`** | `answer` (string) | Emitted when the LLM decides to show an intermediate message to the user *while simultaneously running a tool* (e.g., "Please wait, I'm checking the database..."). |
+| **`executing_tool`** | `tool` (string), `query` (string) | Emitted right before the agent executes a local tool function. |
+| **`observation`** | `result` (string) | Emitted after the tool finishes running (returns the successful output or an error message). This result is fed back to the LLM. |
+| **`done`** | `finalAnswer` (string) | Emitted when the agent concludes its task and exits the loop. |
+
+**Example Usage:**
+```javascript
+agent.run("Fix my bug", (stepData) => {
+  switch (stepData.status) {
+    case 'intermediate_answer':
+      console.log("AI says:", stepData.answer);
+      break;
+    case 'executing_tool':
+      console.log(`Running ${stepData.tool}(${stepData.query})`);
+      break;
+    // ...handle other states
+  }
+});
+```
+
+---
+
 ## ⚠️ Important Rules for LLM Providers
 For this library to work, your chosen LLM **must** be capable of generating consistent JSON. When the `ReActAgent` calls your `llmProvider`, it injects a strict JSON schema into the system prompt. If the LLM fails to return JSON, the agent will catch the error and automatically ask the LLM to fix its formatting in the next loop iteration.

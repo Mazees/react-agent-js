@@ -11,7 +11,7 @@ export interface AgentTool {
  * Step callback data structure.
  */
 export interface StepData {
-  status: 'thinking' | 'decision' | 'executing_tool' | 'observation' | 'done';
+  status: 'thinking' | 'decision' | 'executing_tool' | 'observation' | 'done' | 'intermediate_answer';
   step?: number;
   decision?: {
     thought: string;
@@ -21,6 +21,7 @@ export interface StepData {
   tool?: string;
   query?: string;
   result?: string;
+  answer?: string;
   finalAnswer?: string;
 }
 
