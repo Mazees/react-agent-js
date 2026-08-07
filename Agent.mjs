@@ -99,7 +99,7 @@ RULES:
 3. "answer" is for what the user will see in the UI.
 4. You CAN populate both "action" and "answer" at the same time! If you do, the user will see your intermediate answer while the tool runs.
 5. If you have fully completed the task, leave "action" as null and provide your final "answer".
-6. CRITICAL: Your response MUST start exactly with `{` and end exactly with `}`. Do NOT include markdown code blocks, conversational padding, or any text outside the JSON object!
+6. CRITICAL: Your response MUST start exactly with "{" and end exactly with "}". Do NOT include markdown code blocks, conversational padding, or any text outside the JSON object!
 `;
 
     // 3. Clone message history to send to LLM (injecting system prompt at the top)
